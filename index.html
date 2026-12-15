@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Dorm Cleaning Dashboard</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+// Talks to the Google Apps Script backend (same data, same PIN) without Google sign-in.
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxlRNKycg5U4SNjDAJyVaRte4HXGal80L0tJZW8jFLEIhitycjJIcymjeLBEyIhdUXe9g/exec';
+  function mk(ok, fail) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (h) { return mk(h, fail); };
+      if (name === 'withFailureHandler') return function (h) { return mk(ok, h); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d.ok) { ok && ok(d.r); } else { fail && fail(new Error(d.error || 'Something went wrong.')); } })
+          .catch(function () { fail && fail(new Error('No connection. Check the internet and try again.')); });
+      };
+    } });
+  }
+  window.google = { script: { get run() { return mk(null, null); } } };
+})();
+</script>
+<style>
+  :root { --pri:#0f766e; --pri2:#115e59; --bg:#f3f6f5; --ink:#1c2523; --mut:#5d6b68; --bad:#b3261e; --warn:#a15c00; --ok:#1a7f4b; --line:#dde5e3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); font-size:15px; }
+  header { background:var(--pri); color:#fff; padding:12px 18px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header .brand { font-weight:700; font-size:18px; }
+  header .tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  header input[type=date] { padding:6px 8px; border-radius:8px; border:0; font-size:15px; }
+  header a, header button { color:#fff; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.4); border-radius:8px; padding:6px 10px; font-size:14px; text-decoration:none; cursor:pointer; }
+  main { max-width:1150px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  h2 { font-size:17px; margin:0 0 12px; }
+  .mut { color:var(--mut); font-size:13px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .tile { background:#fff; border-radius:12px; padding:12px 14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .tile .n { font-size:26px; font-weight:800; } .tile .l { color:var(--mut); font-size:13px; }
+  .tile.bad .n { color:var(--bad); } .tile.warn .n { color:var(--warn); } .tile.ok .n { color:var(--ok); }
+  .board { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+  .area { border-radius:12px; padding:12px; border:2px solid var(--line); }
+  .area .nm { font-weight:700; } .area .ct { font-size:22px; font-weight:800; margin:4px 0; }
+  .area.Done { border-color:#9fd5b7; background:#effaf3; } .area.Done .st { color:var(--ok); }
+  .area.now { border-color:#f0c983; background:#fff8ec; } .area.now .st { color:var(--warn); }
+  .area.Missed, .area.Notyet { border-color:#f0b4ae; background:#fdf1f0; } .area.Missed .st, .area.Notyet .st { color:var(--bad); }
+  .st { font-weight:700; font-size:13px; }
+  .job { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .job .top { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center; }
+  .job .ttl { font-weight:700; font-size:16px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:700; background:#e6f2ef; color:var(--pri2); margin:2px 4px 2px 0; }
+  .pill.bad { background:#fde8e6; color:var(--bad); } .pill.warn { background:#fff1dc; color:var(--warn); } .pill.ok { background:#e3f5ea; color:var(--ok); }
+  .photos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .photos figure { margin:0; } .photos figcaption { font-size:12px; font-weight:700; color:var(--mut); margin-bottom:3px; }
+  .photos img { width:100%; border-radius:8px; cursor:zoom-in; background:#eee; min-height:60px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .row input[type=text] { flex:1; min-width:160px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  button.b { border:0; border-radius:8px; padding:8px 12px; font-weight:700; cursor:pointer; font-size:14px; background:#e6f2ef; color:var(--pri2); }
+  button.b.ok { background:var(--ok); color:#fff; } button.b.bad { background:var(--bad); color:#fff; }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); font-size:14px; }
+  .cols { display:grid; grid-template-columns:2fr 1fr; gap:14px; } @media (max-width:820px) { .cols { grid-template-columns:1fr; } }
+  .login { max-width:380px; margin:60px auto; }
+  .login input { width:100%; padding:12px; font-size:18px; border:2px solid var(--line); border-radius:10px; margin:6px 0 12px; }
+  .login button { width:100%; padding:14px; border:0; border-radius:10px; background:var(--pri); color:#fff; font-size:17px; font-weight:700; }
+  .zoom { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; z-index:30; cursor:zoom-out; }
+  .zoom img { max-width:96vw; max-height:94vh; }
+  .toast { position:fixed; right:16px; bottom:16px; background:#1c2523; color:#fff; padding:12px 16px; border-radius:10px; z-index:40; }
+  .toast.err { background:var(--bad); }
+  .hidden { display:none !important; }
+  .empty { color:var(--mut); padding:10px 0; }
+  .form { display:grid; grid-template-columns:1fr 2fr 2fr auto; gap:10px; align-items:end; }
+  @media (max-width:760px) { .form { grid-template-columns:1fr 1fr; } }
+  .form label { font-size:13px; color:var(--mut); font-weight:600; display:block; }
+  .form input { width:100%; padding:10px; font-size:16px; border:1px solid var(--line); border-radius:8px; margin-top:4px; }
+  .wtable td input { width:100%; padding:7px 8px; font-size:15px; border:1px solid var(--line); border-radius:6px; }
+  .wtable tr.off td { color:var(--mut); background:#f7f7f7; }
+  .tag { font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; }
+  .tag.on { background:#e3f5ea; color:var(--ok); } .tag.offt { background:#eee; color:#666; }
+  .hint { font-size:13px; color:var(--mut); margin-top:6px; }
+  .job.hist { background:#fafcfb; }
+  @media (max-width:560px) {
+    main { padding:10px; }
+    .board { grid-template-columns:1fr 1fr; gap:8px; }
+    .area { padding:10px; } .area .ct { font-size:20px; }
+    .tiles { grid-template-columns:1fr 1fr; gap:8px; }
+    .row input[type=text] { flex:1 1 100%; }
+    .row button.b.ok, .row button.b.bad { flex:1; padding:11px; }
+    header .brand { font-size:16px; }
+  }
+</style>
+</head>
+<body data-app-url="" data-dorm="Dormitory">
+<header class="hidden" id="hdr">
+  <div class="brand">🧹 <span id="dorm"></span> · Cleaning Dashboard</div>
+  <div class="tools">
+    <input type="date" id="date">
+    <button id="cleanersBtn">👷 Cleaners</button>
+    <button id="refresh">⟳ Refresh</button>
+    <a id="sheetLink" target="_blank" rel="noopener">Google Sheet</a>
+    <button id="logout">Log out</button>
+  </div>
+</header>
+<main id="app"></main>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function () {
+  'use strict';
+  var APP_URL = document.body.getAttribute('data-app-url') || '';
+  var A = { pin: '', name: '', data: null };
+  var $ = function (s) { return document.querySelector(s); };
+  document.getElementById('dorm').textContent = document.body.getAttribute('data-dorm') || 'Dorm';
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k) || ''; if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return ''; } }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } }
+
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (k === 'class') el.className = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (res, rej) {
+      var r = google.script.run.withSuccessHandler(res).withFailureHandler(function (e) { rej(e && e.message ? e : new Error(String(e))); });
+      r[fn].apply(r, args);
+    });
+  }
+  var tt;
+  function toast(m, err) { var t = $('#toast'); t.textContent = m; t.className = 'toast' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(function () { t.className = 'toast hidden'; }, 4000); }
+  function zoom(src) { var z = h('div', { class: 'zoom', onclick: function () { z.remove(); } }, h('img', { src: src, alt: 'Photo' })); document.body.appendChild(z); }
+
+  /* ---------- Login ---------- */
+  function renderLogin(msg) {
+    $('#hdr').classList.add('hidden');
+    var pin = h('input', { type: 'password', inputmode: 'numeric', placeholder: 'PIN' });
+    var nm = h('input', { type: 'text', placeholder: 'Your name (for reviews)', value: ls('dcm_admin_name') });
+    function go() {
+      if (!nm.value.trim()) { toast('Please enter your name.', true); return; }
+      call('adminLogin', pin.value.trim()).then(function () {
+        A.pin = pin.value.trim(); A.name = nm.value.trim(); ss('dcm_pin', A.pin); ls('dcm_admin_name', A.name); start();
+      }).catch(function (e) { toast(e.message, true); });
+    }
+    pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    var app = $('#app'); app.innerHTML = '';
+    add(app, h('div', { class: 'card login' },
+      h('h2', null, '🧹 Cleaning Dashboard'),
+      h('p', { class: 'mut' }, 'For HR and Manager only.'),
+      msg ? h('p', { style: 'color:var(--bad)' }, msg) : null,
+      nm, pin, h('button', { onclick: go }, 'Open dashboard')));
+  }
+
+  function start() {
+    $('#hdr').classList.remove('hidden');
+    if (!$('#date').value) $('#date').value = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }).format(new Date());
+    load();
+  }
+  /* ---------- Cleaners (log in details) ---------- */
+  function companyGuess(no) {
+    no = String(no || '').trim().toUpperCase();
+    if (/^TL/.test(no)) return 'Thong Li Pte. Ltd.';
+    if (/^\d{3}$/.test(no)) return 'Liang & How Contractor Pte Ltd';
+    return '';
+  }
+  function loadCleaners() {
+    A.view = 'cleaners';
+    var app = $('#app'); app.innerHTML = ''; add(app, h('div', { class: 'card' }, 'Loading cleaners…'));
+    call('listWorkers', A.pin).then(renderCleaners)
+      .catch(function (e) { if (/PIN/i.test(e.message)) { ss('dcm_pin', null); renderLogin(e.message); } else toast(e.message, true); });
+  }
+  function renderCleaners(list) {
+    var app = $('#app'); app.innerHTML = '';
+    var no = h('input', { type: 'text', placeholder: 'e.g. 105 or TL012', autocapitalize: 'characters', maxlength: '12' });
+    var nm = h('input', { type: 'text', placeholder: 'Full name', maxlength: '60' });
+    var co = h('input', { type: 'text', placeholder: 'Auto from card no', maxlength: '60' });
+    no.addEventListener('input', function () { co.placeholder = companyGuess(no.value) || 'Company'; });
+    function addNew() {
+      var w = { staffNo: no.value.trim().toUpperCase(), name: nm.value.trim(), company: co.value.trim(), active: true, isNew: true };
+      if (!w.staffNo || !w.name) { toast('Please enter Card No and Name.', true); return; }
+      call('saveWorker', A.pin, w).then(function (l) { toast('Cleaner ' + w.staffNo + ' added. They can log in now.'); renderCleaners(l); })
+        .catch(function (e) { toast(e.message, true); });
+    }
+    nm.addEventListener('keydown', function (e) { if (e.key === 'Enter') addNew(); });
+    add(app, h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'justify-content:space-between;margin-top:0' }, h('h2', { style: 'margin:0' }, '👷 Add a cleaner'),
+        h('button', { class: 'b', onclick: function () { A.view = 'dash'; load(); } }, '← Back to dashboard')),
+      h('div', { class: 'form', style: 'margin-top:12px' },
+        h('label', null, 'Card No', no), h('label', null, 'Name', nm), h('label', null, 'Company', co),
+        h('button', { class: 'b ok', style: 'height:42px', onclick: addNew }, '+ Add cleaner')),
+      h('div', { class: 'hint' }, 'The cleaner logs in to the app with this Card No. Company fills in by itself: 3 digits = Liang & How, TL… = Thong Li.')));
+
+    var active = list.filter(function (w) { return w.active; }).length;
+    var tbl = h('table', { class: 'wtable' },
+      h('tr', null, h('th', null, 'Card No'), h('th', null, 'Name'), h('th', null, 'Company'), h('th', null, 'Jobs'), h('th', null, 'Last cleaning'), h('th', null, 'Log in'), h('th', null, '')));
+    list.forEach(function (w) {
+      var nmIn = h('input', { type: 'text', value: w.name, maxlength: '60' });
+      function save(activeVal, msg) {
+        call('saveWorker', A.pin, { staffNo: w.staffNo, name: nmIn.value.trim(), company: '', active: activeVal })
+          .then(function (l) { toast(msg); renderCleaners(l); }).catch(function (e) { toast(e.message, true); });
+      }
+      add(tbl, h('tr', { class: w.active ? '' : 'off' },
+        h('td', null, h('b', null, w.staffNo)),
+        h('td', null, nmIn),
+        h('td', null, w.company),
+        h('td', null, w.jobs),
+        h('td', null, w.last || '–'),
+        h('td', null, h('span', { class: 'tag ' + (w.active ? 'on' : 'offt') }, w.active ? 'Allowed' : 'Blocked')),
+        h('td', { style: 'white-space:nowrap' },
+          h('button', { class: 'b', onclick: function () { save(w.active, 'Saved ' + w.staffNo); } }, 'Save'), ' ',
+          w.active
+            ? h('button', { class: 'b bad', onclick: function () { save(false, w.staffNo + ' can no longer log in'); } }, 'Block')
+            : h('button', { class: 'b ok', onclick: function () { save(true, w.staffNo + ' can log in again'); } }, 'Allow'))));
+    });
+    add(app, h('div', { class: 'card' },
+      h('h2', null, 'Cleaners (' + active + ' allowed to log in' + (list.length > active ? ', ' + (list.length - active) + ' blocked' : '') + ')'),
+      list.length ? h('div', { class: 'scroll', style: 'overflow-x:auto' }, tbl) : h('div', { class: 'empty' }, 'No cleaners yet. Add the first one above.'),
+      h('div', { class: 'hint' }, 'Block stops a cleaner from logging in (for example when they leave). Their past cleaning records are kept.')));
+    setTimeout(function () { no.focus(); }, 50);
+  }
+
+  function load() {
+    if (A.view === 'cleaners') { loadCleaners(); return; }
+    var app = $('#app'); app.innerHTML = ''; add(app, h('div', { class: 'card' }, 'Loading…'));
+    call('getDashboard', A.pin, $('#date').value).then(function (d) { A.data = d; render(); })
+      .catch(function (e) { if (/PIN/i.test(e.message)) { ss('dcm_pin', null); renderLogin(e.message); } else toast(e.message, true); });
+  }
+
+  /* ---------- Dashboard ---------- */
+  function tile(n, l, cls) { return h('div', { class: 'tile ' + (cls || '') }, h('div', { class: 'n' }, n), h('div', { class: 'l' }, l)); }
+
+  function render() {
+    var d = A.data, s = d.summary;
+    $('#sheetLink').href = d.sheetUrl;
+    var app = $('#app'); app.innerHTML = '';
+    var notDoneLabel = d.isPast ? 'Areas missed' : 'Areas not done yet';
+    var notDone = d.isPast ? s.missed : (s.areasTotal - s.areasDone);
+    add(app, h('div', { class: 'tiles' },
+      tile(s.slotsDone + ' / ' + s.slotsRequired, 'Cleanings done', s.slotsDone >= s.slotsRequired ? 'ok' : ''),
+      tile(notDone, notDoneLabel, notDone ? 'bad' : 'ok'),
+      tile(s.cleaningNow, 'Cleaning now', s.cleaningNow ? 'warn' : ''),
+      tile(s.flagged, 'Flagged jobs', s.flagged ? 'bad' : ''),
+      tile(s.toReview, 'Waiting for review', s.toReview ? 'warn' : ''),
+      tile(s.redoPending, 'Redo not done yet', s.redoPending ? 'bad' : ''),
+      tile(s.openIssues, 'Open problems', s.openIssues ? 'bad' : '')));
+
+    add(app, h('div', { class: 'card' }, h('h2', null, 'Areas · ' + d.date),
+      h('div', { class: 'board' }, d.board.map(function (b) {
+        var cls = b.status === 'Done' ? 'Done' : b.status === 'Cleaning now' ? 'now' : b.status === 'Missed' ? 'Missed' : 'Notyet';
+        return h('div', { class: 'area ' + cls }, h('div', { class: 'nm' }, b.name),
+          h('div', { class: 'ct' }, b.done + ' / ' + b.required), h('div', { class: 'st' }, b.status));
+      }))));
+
+    var cols = h('div', { class: 'cols' });
+    // To check = cleaning now, waiting review, redo still pending. History = OK, or Redo already re-cleaned.
+    var inHistory = function (j) { return j.review === 'OK' || (j.review === 'Redo' && !j.redoPending); };
+    var todo = d.jobs.filter(function (j) { return !inHistory(j); });
+    var hist = d.jobs.filter(inHistory);
+    var jobsCard = h('div', null);
+    var todoCard = h('div', { class: 'card' }, h('h2', null, 'To check (' + todo.length + ')'));
+    if (!todo.length) add(todoCard, h('div', { class: 'empty' }, d.jobs.length ? 'All cleaning for this day is checked. 👍' : 'No cleaning recorded for this day.'));
+    todo.forEach(function (j) { add(todoCard, jobCard(j)); });
+    add(jobsCard, todoCard);
+    if (hist.length) {
+      var histBody = h('div', { class: A.histOpen ? '' : 'hidden' });
+      hist.forEach(function (j) { add(histBody, jobCard(j, true)); });
+      var toggle = h('button', { class: 'b', onclick: function () {
+        A.histOpen = !A.histOpen; histBody.classList.toggle('hidden', !A.histOpen); toggle.textContent = A.histOpen ? 'Hide history' : 'Show history';
+      } }, A.histOpen ? 'Hide history' : 'Show history');
+      add(jobsCard, h('div', { class: 'card' },
+        h('div', { class: 'row', style: 'justify-content:space-between;margin-top:0' }, h('h2', { style: 'margin:0' }, '🗂 History – checked (' + hist.length + ')'), toggle),
+        h('div', { class: 'hint' }, 'Jobs marked OK, and Redo jobs that were cleaned again.'),
+        histBody));
+    }
+
+    var side = h('div', null);
+    var issueCard = h('div', { class: 'card' }, h('h2', null, 'Problems reported'));
+    if (!d.issues.length) add(issueCard, h('div', { class: 'empty' }, 'No open problems. 👍'));
+    d.issues.forEach(function (i) { add(issueCard, issueBox(i)); });
+    var wCard = h('div', { class: 'card' }, h('h2', null, 'By worker'));
+    if (!d.byWorker.length) add(wCard, h('div', { class: 'empty' }, 'No data.'));
+    else add(wCard, h('table', null,
+      h('tr', null, h('th', null, 'Worker'), h('th', null, 'Jobs'), h('th', null, 'Min'), h('th', null, 'Flags')),
+      d.byWorker.map(function (w) {
+        return h('tr', null, h('td', null, w.name, h('div', { class: 'mut' }, w.staffNo + (w.company ? ' · ' + w.company : ''))),
+          h('td', null, w.jobs), h('td', null, w.minutes), h('td', { style: w.flagged || w.redo ? 'color:var(--bad);font-weight:700' : '' }, w.flagged + (w.redo ? ' (' + w.redo + ' redo)' : '')));
+      })));
+    add(side, [issueCard, wCard]);
+    add(cols, [jobsCard, side]);
+    add(app, cols);
+  }
+
+  function photoPair(j) {
+    var wrap = h('div', { class: 'photos' });
+    [['BEFORE', j.beforeId], ['AFTER', j.afterId]].forEach(function (p) {
+      var img = h('img', { alt: p[0] + ' photo' });
+      var fig = h('figure', null, h('figcaption', null, p[0]), p[1] ? img : h('div', { class: 'empty' }, 'No photo yet'));
+      add(wrap, fig);
+      if (p[1]) call('getPhoto', A.pin, p[1]).then(function (src) { img.src = src; img.addEventListener('click', function () { zoom(src); }); })
+        .catch(function (e) { img.replaceWith(h('div', { class: 'empty' }, 'Could not load: ' + e.message)); });
+    });
+    return wrap;
+  }
+
+  function jobCard(j, history) {
+    var reviewPill = j.review === 'OK' ? h('span', { class: 'pill ok' }, '✔ OK' + (j.reviewedBy ? ' · ' + j.reviewedBy : ''))
+      : j.review === 'Redo' ? h('span', { class: 'pill bad' }, '↺ Redo' + (j.reviewedBy ? ' · ' + j.reviewedBy : ''))
+      : j.finished ? h('span', { class: 'pill warn' }, 'Waiting review') : h('span', { class: 'pill warn' }, 'Cleaning now');
+    var photoSlot = h('div');
+    var showBtn = h('button', { class: 'b', onclick: function () { showBtn.remove(); add(photoSlot, photoPair(j)); } }, '📷 Show photos');
+    var box = h('div', { class: 'job' },
+      h('div', { class: 'top' }, h('div', { class: 'ttl' }, j.areaName, /^Redo of/.test(j.via) ? h('span', { class: 'pill warn', style: 'margin-left:8px' }, '↺ Redo job') : null), reviewPill),
+      h('div', null, j.name + ' (' + j.staffNo + ')', h('span', { class: 'mut' }, j.company ? ' · ' + j.company : '')),
+      h('div', { class: 'mut' }, j.start + ' – ' + (j.end || '…') + (j.minutes != null ? '  ·  ' + j.minutes + ' min' : '')),
+      j.checklist ? h('div', { class: 'mut' }, 'Checklist ' + j.checklist) : null,
+      j.remark ? h('div', null, '💬 ' + j.remark) : null,
+      j.flags ? h('div', null, j.flags.split('; ').map(function (f) { return h('span', { class: 'pill bad' }, '⚑ ' + f); })) : null,
+      j.reviewNote ? h('div', { class: 'mut' }, 'Review note: ' + j.reviewNote) : null,
+      h('div', { class: 'row' }, showBtn), photoSlot);
+    if (history) {
+      box.className = 'job hist';
+      add(box, h('div', { class: 'mut', style: 'margin-top:6px' }, (j.review === 'OK' ? '✔ Checked OK' : '↺ Redo done') +
+        (j.reviewedBy ? ' by ' + j.reviewedBy : '') + (j.reviewedAt ? ' · ' + j.reviewedAt : '')));
+      return box;
+    }
+    if (j.finished) {
+      var note = h('input', { type: 'text', placeholder: 'Note to worker (needed for Redo)' });
+      function rv(st) {
+        if (st === 'Redo' && !note.value.trim()) { toast('Please write what needs to be cleaned again.', true); note.focus(); return; }
+        call('reviewJob', A.pin, j.id, st, note.value.trim(), A.name).then(function () { toast(st === 'OK' ? 'Marked OK' : 'Sent back for redo'); load(); })
+          .catch(function (e) { toast(e.message, true); });
+      }
+      add(box, h('div', { class: 'row' }, note,
+        h('button', { class: 'b ok', onclick: function () { rv('OK'); } }, '✔ OK'),
+        h('button', { class: 'b bad', onclick: function () { rv('Redo'); } }, '↺ Redo')));
+    }
+    return box;
+  }
+
+  function issueBox(i) {
+    var closed = i.status === 'Closed';
+    var slot = h('div');
+    var box = h('div', { class: 'job' },
+      h('div', { class: 'top' }, h('div', { class: 'ttl' }, i.type), h('span', { class: 'pill ' + (closed ? 'ok' : 'bad') }, i.status)),
+      h('div', { class: 'mut' }, i.when + ' · ' + i.areaName + ' · ' + i.name + ' (' + i.staffNo + ')'),
+      i.note ? h('div', null, i.note) : null,
+      closed && i.closeNote ? h('div', { class: 'mut' }, 'Closed by ' + i.closedBy + ': ' + i.closeNote) : null,
+      slot);
+    if (i.photoId) {
+      var b = h('button', { class: 'b', onclick: function () {
+        b.remove();
+        var img = h('img', { alt: 'Problem photo', style: 'width:100%;border-radius:8px;margin-top:8px;cursor:zoom-in' });
+        add(slot, img);
+        call('getPhoto', A.pin, i.photoId).then(function (src) { img.src = src; img.onclick = function () { zoom(src); }; }).catch(function (e) { toast(e.message, true); });
+      } }, '📷 Photo');
+      add(box, h('div', { class: 'row' }, b));
+    }
+    if (!closed) {
+      var note = h('input', { type: 'text', placeholder: 'What was done?' });
+      add(box, h('div', { class: 'row' }, note, h('button', { class: 'b ok', onclick: function () {
+        call('closeIssue', A.pin, i.id, note.value.trim(), A.name).then(function () { toast('Problem closed'); load(); }).catch(function (e) { toast(e.message, true); });
+      } }, 'Close')));
+    }
+    return box;
+  }
+
+  $('#date').addEventListener('change', function () { A.view = 'dash'; load(); });
+  $('#refresh').addEventListener('click', load);
+  $('#cleanersBtn').addEventListener('click', loadCleaners);
+  $('#logout').addEventListener('click', function () { ss('dcm_pin', null); A.pin = ''; renderLogin(); });
+
+  A.pin = ss('dcm_pin'); A.name = ls('dcm_admin_name');
+  if (A.pin && A.name) start(); else renderLogin();
+})();
+</script>
+</body>
+</html>
